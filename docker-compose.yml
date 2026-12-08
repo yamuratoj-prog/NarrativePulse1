@@ -1,0 +1,46 @@
+services:
+  narrative-pulse:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      NP_DATABASE_URL: sqlite+aiosqlite:////srv/data/narrative_pulse.db
+      NP_MODELS_DIR: /srv/data/models
+    volumes:
+      - np_data:/srv/data
+    restart: unless-stopped
+
+  # Вариант с PostgreSQL:  docker compose --profile postgres up --build narrative-pulse-pg db
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: np
+      POSTGRES_PASSWORD: np
+      POSTGRES_DB: np
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U np -d np"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  narrative-pulse-pg:
+    build: .
+    profiles: ["postgres"]
+    ports:
+      - "8001:8000"
+    environment:
+      NP_DATABASE_URL: postgresql+asyncpg://np:np@db:5432/np
+      NP_MODELS_DIR: /srv/data/models
+    volumes:
+      - np_models_pg:/srv/data/models
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  np_data:
+  pg_data:
+  np_models_pg:
